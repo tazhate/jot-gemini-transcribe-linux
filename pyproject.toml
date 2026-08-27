@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jot-linux"
+version = "1.0.0"
+description = "Hold a key. Speak. It types. Gemini-powered dictation for Linux."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Jot for Linux contributors" }]
+keywords = ["dictation", "speech-to-text", "gemini", "linux", "gtk4"]
+
+dependencies = [
+    "PyGObject>=3.46",
+    "python-xlib>=0.33",
+    "evdev>=1.7",
+    "httpx>=0.27",
+    "numpy>=1.26",
+    "SecretStorage>=3.3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.5"]
+
+[project.scripts]
+jot = "jot.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/tazhate/jot-gemini-transcribe-linux"
+Upstream = "https://github.com/google-gemini/jot-gemini-transcribe-macOS"
+
+[tool.setuptools.packages.find]
+include = ["jot*"]
+
+[tool.setuptools.package-data]
+jot = ["resources/sounds/*.wav", "resources/icons/*.svg", "resources/fonts/**/*"]
+
+[tool.pytest.ini_options]
+# No pytest-asyncio on purpose: the async tests drive their own loop with
+# asyncio.run, so the suite runs on a machine with nothing but pytest installed.
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]

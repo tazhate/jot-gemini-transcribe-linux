@@ -1,71 +1,87 @@
 # Privacy
 
-## The promise
+Jot is a dictation tool that sends your voice to Google. That is the one thing it
+does that leaves your machine, and this page says exactly what that means.
 
-Your voice goes from your Mac directly to Google's Gemini API, using your own API
-key. There is no middleman server, no account, no analytics, no telemetry.
-Everything else stays on your Mac. The code is open — verify all of this.
+## What leaves this machine
 
-## What leaves your machine (the complete list)
+One host: `generativelanguage.googleapis.com`, or whatever endpoint you pin in
+Settings → Advanced.
 
-1. **The audio of each dictation** (FLAC-compressed), sent to
-   `generativelanguage.googleapis.com` — the only network host this app talks to.
-2. **Your dictionary terms**, alongside that audio. The transcription model uses
-   them to bias what it hears, which is why names and jargon come out spelled
-   right as you speak rather than being corrected afterwards. Only the correct
-   spellings are sent — never the misspellings you record. They ride on every
-   dictation, including with Smart transcription off.
-3. **The formatting prompt**, *only if* "Match tone to the app you're in" is on
-   in Settings → Dictation — off by default. It contains the transcript being
-   formatted, the formatting rules, a coarse tone category derived from the
-   frontmost app's *category* (e.g. "chat message"), and your dictionary terms.
-   With that setting off, your transcript text never leaves this Mac at all.
-   Never window contents, never screenshots, never surrounding text.
-4. **Your API key**, in the request header to Google only. It is stored in the
-   macOS Keychain, never in files or preferences.
+Per dictation, Jot sends:
 
-## What never leaves
+- the audio, as FLAC (or WAV when `flac` is not installed)
+- your Dictionary terms, as `custom_vocabulary`, so the recogniser spells your
+  jargon right
+- your API key, in the `x-goog-api-key` header - never in a query string, because
+  those end up in proxy logs
 
-- Your history database and stored recordings — audio and transcript text leave
-  only as part of the requests above, never in bulk and never anywhere else
-- Your dictionary as a file. Individual terms ride with the audio as described
-  above, and your misspelling rules are included in the formatting prompt *only*
-  when tone matching is on — with it off (the default) they never leave. The
-  store itself, and everything you have not dictated against, stays on this Mac
-- Which apps you use, when you dictate, or anything you type
-- Keystrokes: the event tap watches your dictation key, plus — only while a
-  dictation is active — Esc (cancel), Space (the hands-free gesture), and the
-  *fact that* another key was pressed (the accidental-chord guard; which key it
-  was is never examined beyond its keycode, never logged, never stored, never
-  transmitted). When you're not dictating, other keys pass through untouched.
-- Screenshots: never taken. The app contains no screen-capture code.
-- Telemetry: there is none. No analytics SDK, no crash uploader, no phone-home.
+If you turn on tone matching in Settings → Dictation, the transcript text is sent
+a second time to the cleanup model, along with your Dictionary terms and spelling
+hints. That setting is off by default and costs an extra round trip.
 
-## What's stored locally, and your controls
+Nothing else. No account, no telemetry, no crash reporting, no analytics, no
+usage counts. There is no Jot server to send them to.
 
-- One folder per dictation (`~/Library/Application Support/Jot/recordings/`):
-  crash-safe audio, transcript, metadata — this is what makes Retry and recovery work.
-- Settings → Privacy & Storage: audio retention (24h / 7d / 30d / forever / never —
-  "never" disables Retry), plus one-click **Delete all history**.
-- Local files are protected by FileVault if enabled; they are not separately
-  encrypted (stated honestly).
+## What stays here
 
-## Google's side of the wire
+Everything else, under `~/.local/share/jot/recordings`, one folder per dictation:
 
-Your audio is governed by your own Gemini API terms with Google. As of writing,
-paid-tier API usage is not used for model training; free-tier usage may be. That
-relationship is yours — this app doesn't broker it. Review the
-[Gemini API terms](https://ai.google.dev/gemini-api/terms).
+- `audio.wav` - the recording, kept for as long as Settings → Privacy says
+  (7 days by default, or never)
+- `meta.json` - timestamps, the window you dictated into, the transcript, the
+  measured room noise, any error
+- `history.sqlite` - an index over those folders, so search is fast. The folders
+  are the source of truth; delete one and the row disappears on next launch.
 
-## Secure input
+Settings live in `~/.config/jot/settings.json`. Your Dictionary lives next to it
+in `dictionary.json`. Both are plain files you can read, edit or delete.
 
-When a password field is focused (secure input), dictation refuses to start, and
-a transcript in flight is held in History only — never inserted, never placed on
-the clipboard.
+## Your API key
 
-## Verify it
+Stored in the system keyring through the Secret Service API - gnome-keyring,
+KWallet and KeePassXC all implement it.
 
-- Build from source (`./scripts/build.sh`).
-- Watch traffic with Little Snitch or `nettop` — you'll see exactly one host.
-- Read the prompt: it's a source file — note it governs only the optional tone pass; with that off, formatting happens inside Google's transcription model and there is no local prompt to read
-  ([PromptV1.swift](../JotCore/Sources/FormattingPipeline/PromptV1.swift)).
+If no keyring is available (a headless box, a bare tty, a locked keyring), Jot
+falls back to `~/.config/jot/api-key` with mode 0600 and says so plainly in
+Settings → Advanced rather than implying a security property your machine is not
+providing. If that file ever becomes readable by other users, Jot logs a warning
+with the `chmod` to fix it.
+
+## What Jot never does
+
+- No keystroke logging. The key backends classify each event into one of four
+  buckets - the dictation key, Escape, Space, or something else - and keep no
+  history. On Wayland the evdev reader can see every key you press; it is
+  deliberately written so that nothing but that classification happens.
+- No screenshots, no screen reading, no clipboard monitoring. The clipboard is
+  read once per paste, to put your own content back afterwards.
+- No transcript text in the logs. `JOT_LOG=debug` logs lengths and shapes, never
+  words.
+
+## Deleting things
+
+Settings → Privacy → Delete all history removes every transcript and recording,
+including the ones History hides (silent sessions, short cancels), and forgets
+the paste-last buffer. It spares only the dictation currently in flight.
+
+Deleting a single row from History removes its folder with it.
+
+To remove Jot entirely:
+
+```bash
+systemctl --user disable --now jot
+rm -rf ~/.local/share/jot ~/.config/jot
+rm -f ~/.local/bin/jot ~/.local/share/applications/com.github.tazhate.Jot.desktop
+rm -f ~/.config/systemd/user/jot.service
+```
+
+Your API key also lives in the keyring; remove it with your keyring manager, or
+clear the field in Settings → Advanced before uninstalling.
+
+## Google's side
+
+What Google does with the audio is governed by the
+[Gemini API terms](https://ai.google.dev/gemini-api/terms) for the key you paste,
+and the free tier and paid tier differ on this. Read them - Jot has no influence
+over that half, and cannot promise anything about it.

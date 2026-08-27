@@ -1,0 +1,85 @@
+Jot for Linux
+Copyright 2026 Jot for Linux contributors
+
+This product includes software originally developed by Google LLC:
+
+  Jot — Gemini 3.5 Transcribe demo for macOS
+  Copyright 2026 Google LLC
+  https://github.com/google-gemini/jot-gemini-transcribe-macOS
+  Licensed under the Apache License, Version 2.0
+
+Section 4(b) of the Apache License requires that modified files carry prominent
+notices of change. This fork does not modify the original files — it replaces
+them. What follows is the record of what was carried over and what was rebuilt.
+
+
+CARRIED OVER (ported from Swift to Python, logic and constants unchanged)
+
+  The hotkey grammar and its timing constants
+  The dictation state machine and its transition table
+  The session coordinator and every threshold it turns on
+  The 0..1 audio level curve and its inverse
+  The noise floor estimator (percentile, window, SNR)
+  The cleanup prompt, its rules and examples
+  The validation gate and its tuned ratios
+  The deterministic replacement engine
+  The timeout policy
+  The retry queue, recovery scanner and retention policy
+  The History visibility filter
+  The design tokens (colours, spacing, radii, type scale)
+
+  Source comments explaining WHY a constant has its value were kept with the
+  code they explain, including references to the upstream failure matrix
+  (docs/design/product-reliability.md, F1-F24).
+
+
+REBUILT (the original had no Linux equivalent)
+
+  Key watching        CGEventTap        -> XRecord (X11) and evdev (Wayland)
+  Audio capture       AVAudioEngine/CAF -> parec/pw-record into a streaming WAV
+  Audio encoding      AVAudioFile FLAC  -> the flac binary, with a WAV fallback
+  Text insertion      Accessibility API -> xdotool / ydotool synthetic typing
+  Clipboard           NSPasteboard      -> xclip / wl-clipboard with MIME snapshot
+  Secret storage      Keychain          -> Secret Service, 0600 file fallback
+  Secure input        IsSecureEventInputEnabled -> X11 keyboard-grab probe
+  Focus tracking      NSWorkspace       -> _NET_ACTIVE_WINDOW and WM_CLASS
+  Tone map keys       bundle identifiers -> WM_CLASS values
+  History index       GRDB              -> the sqlite3 standard library module
+  Settings storage    UserDefaults      -> JSON under $XDG_CONFIG_HOME
+  Connectivity        NWPathMonitor     -> NetworkManager over D-Bus
+  User interface      SwiftUI + AppKit  -> GTK4 + libadwaita
+  Status item         NSStatusItem      -> StatusNotifierItem + dbusmenu on D-Bus
+  Packaging           DMG + notarization -> virtualenv, desktop entry, systemd unit
+
+
+REMOVED
+
+  All Swift sources (App/, JotCore/), the XcodeGen project, the macOS build,
+  test, icon, DMG and release scripts, and docs/RELEASING.md. They remain in the
+  git history and in the upstream remote.
+
+
+BEHAVIOURAL DIFFERENCES
+
+  Key suppression   The macOS event tap could swallow a key it had claimed.
+                    XRecord and evdev cannot. Esc cancels a dictation AND reaches
+                    the focused application; the Space of a Space-lock arrives as
+                    Ctrl+Space.
+
+  Focus guard       On Wayland no client may ask which window has focus, so the
+                    never-blind-paste guard cannot run and defaults to proceeding.
+
+  Password prompts  On Wayland there is no observable equivalent of secure input,
+                    so recording over a password prompt cannot be refused.
+
+  Capture prewarm   macOS could pre-build a capture graph without opening the
+                    microphone. Holding a live recorder open on Linux would stream
+                    audio while the user is not dictating, so prewarming is limited
+                    to device resolution.
+
+
+ASSETS
+
+  The earcons in jot/resources/sounds and the fonts in jot/resources/fonts are
+  the upstream files, unmodified, under their original licences. See
+  THIRD_PARTY_NOTICES.md.

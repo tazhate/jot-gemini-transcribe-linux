@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Jot
+GenericName=Dictation
+Comment=Hold a key. Speak. It types.
+Exec=@EXEC@
+Icon=com.github.tazhate.Jot
+Terminal=false
+Categories=Utility;Accessibility;AudioVideo;
+Keywords=dictation;speech;transcribe;voice;gemini;
+StartupNotify=false
+X-GNOME-UsesNotifications=true

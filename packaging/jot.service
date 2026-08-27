@@ -1,0 +1,22 @@
+[Unit]
+Description=Jot — Gemini dictation
+Documentation=https://github.com/tazhate/jot-gemini-transcribe-linux
+# The graphical session, not default.target: Jot needs a display server, a
+# session bus and an audio server, and starting before them means starting into
+# a tray that does not exist yet.
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=exec
+ExecStart=@EXEC@
+Restart=on-failure
+RestartSec=5
+# A dictation tool that dies during a recording should come back, but not spin:
+# five restarts in a minute means something is actually broken.
+StartLimitBurst=5
+StartLimitIntervalSec=60
+Slice=session.slice
+
+[Install]
+WantedBy=graphical-session.target

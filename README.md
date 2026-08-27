@@ -1,179 +1,224 @@
 <div align="center">
 
-<img src="docs/images/icon.png" width="128" alt="Jot">
+<img src="packaging/jot.svg" width="128" alt="Jot">
 
-# Jot
+# Jot for Linux
 
-**[Gemini 3.5 Transcribe](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-transcribe) Demo. Hold a key. Speak. It types.**
+**Hold a key. Speak. It types.**
 
-Smart dictation for macOS that puts polished text wherever your cursor is.
+Smart dictation that puts polished text wherever your cursor is, powered by
+[Gemini 3.5 Transcribe](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-transcribe).
 
-<sub>Created by [Ammaar Reshi](https://x.com/ammaar) · Apache 2.0 licensed</sub>
+<sub>A Linux rewrite of [google-gemini/jot-gemini-transcribe-macOS](https://github.com/google-gemini/jot-gemini-transcribe-macOS)
+by [Ammaar Reshi](https://x.com/ammaar) · Apache 2.0</sub>
 
 </div>
 
-This is not an officially supported Google product.
+This is not an officially supported Google product, and it is not affiliated with
+the upstream project beyond the license.
 
 ---
 
 ## What it is
 
-Hold `fn`, say the thing, let go. A moment later your words are in the app you
-were already using — punctuated, filler words removed, cleaned up. No window to switch
-to, no transcript to copy, no account to make.
+Hold `Right Ctrl`, say the thing, let go. A moment later your words are in the
+app you were already using - punctuated, filler words removed, cleaned up. No
+window to switch to, no transcript to copy, no account to make.
 
-<img width="640" height="294" alt="Jot preview" src="https://github.com/user-attachments/assets/669efea9-dbfe-4174-a8fe-748aab818f14" />
-
-
-It is deliberately small: a menu bar icon, a pill at the bottom of your screen
-while you talk, and a History window that proves nothing was ever lost.
+It is deliberately small: a tray icon, a pill at the bottom of the screen while
+you talk, and a History window that proves nothing was ever lost.
 
 ## The three gestures
 
 | Gesture | What happens |
 | --- | --- |
-| **Hold `fn`** | Records while held. Release and the text lands at your cursor. |
-| **`fn` + tap `Space`** | Hands-free: keeps recording after you let go. Tap `fn` to finish. |
+| **Hold `Right Ctrl`** | Records while held. Release and the text lands at your cursor. |
+| **`Right Ctrl` + tap `Space`** | Hands-free: keeps recording after you let go. Tap the key to finish. |
 | **`Esc`** | Cancels. Anything over 10 seconds is still kept in History. |
 
-The key is rebindable in Settings → General if `fn` is spoken for.
+The key is rebindable in Settings → General. macOS Jot used `fn`; Linux never
+sees that key, because laptop firmware handles it internally and no scancode ever
+reaches X11 or evdev. Right Ctrl is the closest equivalent: a bare modifier
+nothing binds by default, on every layout, held the same way.
 
 ## What makes it different
 
-**It follows a change of mind.** Say *"let's meet at 1pm — actually, no, make it
-2pm"* and Jot writes **"Let's meet at 2pm."** That is the whole pitch, and
-onboarding makes you do it once so you believe it.
+**It follows a change of mind.** Say *"let's meet at 1pm - actually, no, make it
+2pm"* and Jot writes **"Let's meet at 2pm."** That is the whole pitch.
 
 **It never loses your words.** Audio goes to disk from the first millisecond, so
-a crash, a `kill -9`, or a flat battery costs you nothing — the recording is
-recovered on next launch. Offline, dictations queue and land when you reconnect.
-Every failure is retryable from History. Release the key mid-word and it keeps
+a crash, a `kill -9`, or a flat battery costs you nothing. The WAV header is
+written before the first sample with streaming sizes, which means an interrupted
+recording still opens in ffmpeg instead of reading as an empty file; recovery
+patches the real sizes back in on next launch. Offline, dictations queue and land
+when NetworkManager says you are back. Release the key mid-word and it keeps
 listening until you actually stop.
 
-**It is private by architecture.** Your voice goes from your Mac straight to the
+**Private by architecture.** Your voice goes from this machine straight to the
 Gemini API with *your* key. No middleman server, no account, no analytics, no
-screenshots, no keystroke logging — one network host, and you can read every
-line of the code that talks to it. See [PRIVACY.md](docs/PRIVACY.md).
+keystroke logging. One network host, and you can read every line of the code that
+talks to it. See [docs/PRIVACY.md](docs/PRIVACY.md).
 
 **Your jargon, spelled right.** Names and product terms go in the Dictionary and
 ride along with the audio, so the model hears "Kubernetes" instead of guessing
-"cooper netties" — corrected at the source, not patched afterwards. Tone matching for
-email vs. chat vs. code is available too, in Settings → Dictation.
+"cooper netties". Corrected at the source, not patched afterwards. Tone matching
+for email vs chat vs terminal is available too, in Settings → Dictation, keyed on
+WM_CLASS rather than the bundle identifiers the macOS build used.
 
 ## Install
 
-1. Download the latest `Jot-x.y.z.dmg` from [Releases](../../releases/latest).
-2. Drag Jot into **Applications** and launch it from there — apps run from a
-   mounted disk image are sandboxed by macOS and the permissions you grant will
-   not stick.
+Ubuntu 24.04 or newer, Fedora 40+, Arch. Python 3.12+.
 
-<div align="center">
-<img src="docs/images/installer.png" width="480" alt="Drag Jot to Applications">
-</div>
+```bash
+git clone https://github.com/tazhate/jot-gemini-transcribe-linux
+cd jot-gemini-transcribe-linux
+./install.sh
+```
 
-Setup takes about two minutes and the app walks you through it:
+The script installs into a virtualenv under `~/.local/share/jot`, links `jot`
+into `~/.local/bin`, drops a desktop entry and a systemd user unit, and then runs
+`jot doctor` so you can see what is still missing. It never runs `sudo` for you -
+if a package is missing it prints the command and stops.
 
-1. **Paste a Gemini API key** — get one at
-   [Google AI Studio](https://aistudio.google.com/apikey). It is stored in your
-   macOS Keychain and only ever sent to Google.
-2. **Allow the microphone** — say hello and it advances by itself.
-3. **Allow Accessibility** — macOS requires this for any app that types into
-   another app.
-4. **Hold `fn` and talk.**
+Then run `jot`, paste a Gemini API key from
+[Google AI Studio](https://aistudio.google.com/apikey), and hold the key.
+
+To start it at every login:
+
+```bash
+systemctl --user enable --now jot
+```
+
+### What it needs
+
+| | X11 | Wayland |
+| --- | --- | --- |
+| Watching the key | XRecord extension (standard) | `/dev/input` via the `input` group |
+| Typing text | `xdotool` | `ydotool` plus its daemon |
+| Clipboard | `xclip` | `wl-clipboard` |
+| Pill placement | works | needs `gtk4-layer-shell` |
+| Tray icon | StatusNotifier host - on GNOME, the AppIndicator extension | same |
+
+`flac` is optional. Without it the audio uploads as WAV, which is roughly twice
+the bytes and no other difference.
 
 **Cost:** you pay Google for what you dictate at
-[Gemini API pricing](https://ai.google.dev/pricing); a free tier exists and a
+[Gemini API pricing](https://ai.google.dev/pricing). A free tier exists and a
 typical dictation is a few seconds of audio. Jot itself is free and has no
 account.
 
-**Model:** Jot runs on Gemini's specialist transcription model,
-`gemini-3.5-transcribe`. Your key needs access to it; setup tells you up front if
-it does not, instead of failing on your first dictation.
+## X11 or Wayland
+
+X11 is the better experience today, and it is worth saying why rather than
+burying it.
+
+Wayland deliberately forbids one client from watching another's input or asking
+what window has focus. Both are load-bearing here. On X11 the never-blind-paste
+guard compares the focused window at key-down with the one at insert time, so a
+dictation cannot land in the window you alt-tabbed to. On Wayland that comparison
+cannot be made at all, so the guard degrades to "proceed" - alt-tab mid-dictation
+and the text may land in the wrong place. Password prompts are the same story: on
+X11 an exclusive keyboard grab is a reliable signal that something is asking for
+a secret, and Jot refuses to record over it. On Wayland there is no such signal.
+
+Neither backend intercepts keys. macOS Jot ran an event tap and could swallow the
+keystroke it had claimed, so `Esc` cancelled without also reaching the app, and
+the `Space` of a Space-lock typed nothing. XRecord and evdev both hand over a
+copy of the stream and can suppress nothing. Doing better would mean grabbing the
+whole keyboard and replaying every keystroke through a virtual device - a much
+larger blast radius than a dictation tool has any business having. So `Esc`
+cancels and also reaches your app, and the Space-lock arrives as Ctrl+Space,
+which types nothing in almost every program.
 
 ## How it works
 
 ```
-fn down ─▶ capture (CAF on disk from t=0) ─▶ fn up ─▶ FLAC ─▶ Gemini transcribe
-                                                                    │
-   cursor ◀─ insert (AX → paste → clipboard) ◀─ [validate ◀─ tone pass] ─┘
-                                              (optional, off by default)
-                                                    │
-                                              History (SQLite)
+key down ─▶ capture (WAV on disk from t=0) ─▶ key up ─▶ FLAC ─▶ Gemini transcribe
+                                                                      │
+   cursor ◀─ insert (type → paste → clipboard) ◀─ [validate ◀─ tone] ─┘
+                                                (optional, off by default)
+                                                      │
+                                                History (SQLite)
 ```
 
-A few decisions worth knowing about, because they are what make it feel solid:
+A few decisions worth knowing about:
 
-- **The capture graph is pre-warmed while idle**, so a key press only pays
-  `engine.start()` — 20-40ms instead of 75-150ms. Preparing is not recording: no
-  audio flows and no mic indicator appears until you actually hold the key.
-- **The mic drains one buffer past the stop**, because the audio tap only
-  delivers whole ~100ms chunks and tearing down immediately threw away the tail
-  of your last word.
-- **Insertion is a ladder**: Accessibility API first (no clipboard involved), then
-  a guarded paste that restores your clipboard, then a "copied — press ⌘V" chip.
-  It never blind-pastes into an app that stole focus mid-flight.
-- **A validation gate** guards the optional tone pass, catching the classic failure where the model *answers*
-  your audio instead of transcribing it, and falls back to the raw transcript.
-- **The paths that can lose words are tested.** `JotCore` is a headless Swift
-  package holding the state machine, hotkey grammar, audio, transcription,
-  formatting, insertion and history — so the failure modes above are exercised
-  without launching the app.
-
-The full design specs — including the failure matrix the reliability work is
-built from — are in [docs/design/](docs/design/).
+- **The mic drains one buffer past the stop**, because the recorder only delivers
+  whole ~100ms chunks and tearing down immediately threw away the tail of the
+  last word.
+- **Insertion is a ladder**: type the text directly (no clipboard involved), then
+  a guarded paste that restores your clipboard afterwards, then a "copied - press
+  Ctrl+V" chip. Multi-line transcripts skip typing entirely: a newline typed into
+  a chat box sends the message half-finished, and typed into a shell it runs the
+  command. Terminals get Ctrl+Shift+V, because Ctrl+V is literal-next in readline
+  and vim.
+- **A validation gate** guards the optional tone pass, catching the classic
+  failure where the model *answers* your audio instead of transcribing it, and
+  falls back to the raw transcript.
+- **The paths that can lose words are tested.** 152 tests run headless - no
+  microphone, no display, no network - which is why the failure modes above are
+  exercised on every commit rather than discovered in the field.
 
 ## Development
 
-Requires macOS 14+, Xcode 16+, and [xcodegen](https://github.com/yonaskolb/XcodeGen).
-The `.xcodeproj` is generated, not checked in.
-
 ```bash
-brew install xcodegen
-./scripts/build.sh          # xcodegen generate + xcodebuild
-./scripts/test.sh           # swift test on JotCore
-open Jot.xcodeproj          # or work in Xcode
+python3 -m pytest -q      # 152 tests, no desktop needed
+ruff check jot tests
+jot doctor                # what this machine can and cannot do
+JOT_LOG=debug jot         # watch it work
 ```
 
-Debug builds sign ad-hoc, so a clean clone needs no Apple account, certificate,
-or team membership — `./scripts/build.sh` works as-is. To build under your own
-team instead: `./scripts/build.sh DEVELOPMENT_TEAM=XXXXXXXXXX`. Only release
-builds (`scripts/release.sh`) need a real Developer ID.
-
 ```
-App/            menu bar item, HUD pill, windows, design tokens, icon + sounds
-JotCore/        all engine logic, headless and testable
-  HotkeyEngine/     CGEventTap + the pure hold/lock/cancel grammar
-  AudioEngine/      crash-safe CAF capture, device changes, prewarming
-  TranscriptionClient/  Gemini calls, timeouts, retries, FLAC
-  FormattingPipeline/   cleanup prompt, validation gate, dictionary rules
-  InsertionEngine/      the AX → paste → clipboard ladder
-  HistoryStore/         GRDB index, recovery, retry queue, retention
-scripts/        build, test, icon, DMG, release
-docs/           privacy, releasing, design specs, research
+jot/
+  core/          the engine: hotkey grammar, state machine, coordinator, level curve
+  audio/         parec capture, streaming WAV, FLAC
+  transcription/ Gemini calls, cleanup prompt, validation gate, dictionary rules
+  insertion/     the type → paste → clipboard ladder, per-app quirks
+  input/         XRecord and evdev key watching
+  platform/      session type, focus, password-prompt detection, connectivity
+  storage/       settings, dictionary, secrets, History index, retry queue
+  ui/            GTK4 pill, tray, windows
+packaging/       desktop entry, systemd unit, icon
+docs/design/     the upstream design specs, including the failure matrix
 ```
 
-Useful while hacking:
+Nothing in `core`, `storage` or `transcription` imports GTK, X11 or the network.
+That is what makes the whole session lifecycle testable with fakes, and it is the
+constraint to keep if you add to it.
 
-```bash
-# every surface is reachable headlessly
-open "jot://settings/about"      # or /general /dictation /privacy /advanced
-open "jot://history"  "jot://dictionary"  "jot://onboarding/5"
+## What changed from the macOS build
 
-# watch it work
-log show --last 5m --info --predicate 'subsystem == "com.ammaar.jot"'
-```
+The engine logic is a direct port: the hold/lock/cancel grammar, the session
+state machine, the level curve and its thresholds, the noise floor estimator, the
+cleanup prompt, the validation gate constants, the dictionary rules, the retry
+and retention policies. Same numbers, same edge cases, same comments explaining
+why.
 
-Transcript text is logged as `private` and never appears in those logs.
+Everything that touched a macOS API was rebuilt:
 
-### Releasing
+| macOS | Linux |
+| --- | --- |
+| CGEventTap on `fn` | XRecord / evdev on Right Ctrl |
+| AVAudioEngine → CAF | `parec` → streaming WAV |
+| Accessibility API insertion | `xdotool` / `ydotool` typing |
+| NSPasteboard with type snapshot | `xclip` / `wl-copy` with MIME snapshot |
+| Keychain | Secret Service, falling back to a 0600 file |
+| `IsSecureEventInputEnabled` | X11 keyboard-grab probe |
+| NSWorkspace frontmost app | `_NET_ACTIVE_WINDOW` + WM_CLASS |
+| GRDB | `sqlite3` |
+| SwiftUI + AppKit | GTK4 + libadwaita |
+| Menu bar item | StatusNotifierItem over D-Bus |
+| UserDefaults | JSON under `$XDG_CONFIG_HOME` |
+| NWPathMonitor | NetworkManager on D-Bus, polling otherwise |
 
-`./scripts/release.sh` archives, signs with Developer ID, notarizes, staples,
-and builds the installer DMG. It refuses to produce a shareable DMG that is not
-notarized. See [docs/RELEASING.md](docs/RELEASING.md) for the certificate setup.
+The tray is worth one note. AppIndicator is the obvious library and it is a GTK3
+one, so it cannot share a process with GTK4. Jot speaks the StatusNotifierItem
+and dbusmenu protocols directly instead, which is what every tray host consumes
+anyway.
 
 ## License
 
-Apache License 2.0 — see [LICENSE](LICENSE). Bundled fonts (Google Sans Flex,
-Google Sans Code) are SIL OFL 1.1. The earcons are original works covered by the
-same Apache 2.0 license. Details in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Apache License 2.0 - see [LICENSE](LICENSE). Bundled fonts (Google Sans Flex,
+Google Sans Code) are SIL OFL 1.1. The earcons are original works under the same
+Apache 2.0 license. Details in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md),
+and the list of changes from upstream is in [NOTICE](NOTICE).
