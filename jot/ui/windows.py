@@ -35,7 +35,7 @@ from ..audio import devices, flac  # noqa: E402
 from ..core import events, log  # noqa: E402
 from ..core.hotkey_key import HotkeyKey  # noqa: E402
 from ..insertion import injector  # noqa: E402
-from ..platform import session_type  # noqa: E402
+from ..platform import advisories, session_type  # noqa: E402
 from ..storage import secrets  # noqa: E402
 from ..storage.dictionary import DictionaryStore  # noqa: E402
 from ..storage.settings import SettingsStore  # noqa: E402
@@ -559,6 +559,34 @@ class MainWindow(Adw.ApplicationWindow):
         for title, value in _diagnostics():
             diagnostics.add(Adw.ActionRow(title=title, subtitle=value))
         page.add(diagnostics)
+
+        gaps = advisories.wayland_advisories()
+        if gaps:
+            wayland = Adw.PreferencesGroup(
+                title="On Wayland",
+                description="Wayland does not let one app watch the keyboard or ask "
+                            "what has focus. Here is what that costs, and what fixes it.",
+            )
+            for advisory in gaps:
+                row = Adw.ActionRow(title=advisory.summary, subtitle=advisory.fix)
+                row.set_title_lines(2)
+                row.set_subtitle_lines(2)
+                if advisory.fix:
+                    copy_fix = Gtk.Button(
+                        icon_name="edit-copy-symbolic",
+                        valign=Gtk.Align.CENTER,
+                        tooltip_text="Copy this command",
+                    )
+                    copy_fix.add_css_class("flat")
+                    copy_fix.connect("clicked", lambda _b, fix=advisory.fix: _copy(fix))
+                    row.add_suffix(copy_fix)
+                    chip = Gtk.Label(label=_severity_label(advisory))
+                    chip.add_css_class("jot-status-chip")
+                    if advisory.severity is advisories.Severity.BLOCKING:
+                        chip.add_css_class("attention")
+                    row.add_prefix(chip)
+                wayland.add(row)
+            page.add(wayland)
         return page
 
     # MARK: - Helpers
@@ -677,6 +705,14 @@ def _recordings_root():
 
 def _open_folder(path) -> None:
     Gio.AppInfo.launch_default_for_uri(f"file://{path}", None)
+
+
+def _severity_label(advisory) -> str:
+    return {
+        advisories.Severity.BLOCKING: "blocks dictation",
+        advisories.Severity.DEGRADED: "degraded",
+        advisories.Severity.INHERENT: "by design",
+    }[advisory.severity]
 
 
 def _diagnostics() -> list[tuple[str, str]]:
@@ -817,11 +853,9 @@ class OnboardingWindow(Adw.Window):
         checks = []
         if not injector.typing_available():
             checks.append(f"Install {injector.typing_tool_hint()} so Jot can type for you.")
-        if session_type().value == "wayland":
-            checks.append(
-                "On Wayland, Jot reads the keyboard through /dev/input — add "
-                "yourself to the 'input' group and log back in."
-            )
+        # On Wayland the gaps are specific and each has its own command, so list
+        # them rather than hand-waving at "permissions".
+        checks.extend(item.one_line for item in advisories.wayland_advisories())
         body = (
             "\n\n".join(checks)
             if checks

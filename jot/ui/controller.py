@@ -41,7 +41,7 @@ from ..core.state_machine import (
 )
 from ..input.engine import HotkeyEngine
 from ..insertion.coordinator import InsertionCoordinator
-from ..platform import focus, secure_input
+from ..platform import advisories, focus, secure_input
 from ..storage import secrets
 from ..storage.history import HistoryStore
 from ..storage.recovery import RecoveryScanner
@@ -137,6 +137,28 @@ class DictationController:
             self._report_setup_incomplete()
         else:
             self.activate_engine()
+            self._announce_platform_gaps()
+
+    def _announce_platform_gaps(self) -> None:
+        """Say what this machine cannot do, before the user finds out mid-sentence.
+
+        Only the single most important gap, and only once per launch: a stack of
+        toasts at login is how people learn to ignore them.
+        """
+        advisory = advisories.startup_advisory()
+        if advisory is None:
+            return
+        log.ui.warning("%s", advisory.one_line)
+        if advisory.severity is advisories.Severity.BLOCKING:
+            self._status(advisory.one_line)
+            self._visual(VisualState.ATTENTION)
+        # Deferred: the pill is still being built when start() runs, and a notice
+        # painted into it now is overwritten by the first idle-state transition.
+        GLib.timeout_add_seconds(3, self._show_platform_notice, advisory)
+
+    def _show_platform_notice(self, advisory) -> bool:
+        self._show_background_notice(advisory.one_line, 9.0, None)
+        return GLib.SOURCE_REMOVE
 
     def activate_engine(self) -> None:
         started, reason = (False, "not started")

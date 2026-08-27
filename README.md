@@ -102,6 +102,27 @@ systemctl --user enable --now jot
 `flac` is optional. Without it the audio uploads as WAV, which is roughly twice
 the bytes and no other difference.
 
+If any of that is missing, Jot says so rather than failing quietly at the moment
+you are mid-sentence: `jot doctor` lists every gap with the command that fixes
+it, the tray status line carries the blocking one, and the pill says it once at
+launch. On Wayland the list is specific - group membership, the ydotool daemon,
+layer-shell - and Settings → Advanced keeps it visible with a copy button per
+command.
+
+No tray icon? On GNOME the AppIndicator extension is usually installed and just
+switched off, so the advice is `gnome-extensions enable
+ubuntu-appindicators@ubuntu.com` rather than an install. Either way the windows
+stay reachable:
+
+```bash
+jot settings
+jot history
+jot dictionary
+```
+
+Those talk to the copy already running, so they open a window instead of
+starting a second Jot.
+
 **Cost:** you pay Google for what you dictate at
 [Gemini API pricing](https://ai.google.dev/pricing). A free tier exists and a
 typical dictation is a few seconds of audio. Jot itself is free and has no

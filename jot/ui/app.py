@@ -70,10 +70,12 @@ class JotApplication(Adw.Application):
             on_quit=self.quit_jot,
         )
         if not tray.start():
-            log.ui.warning(
-                "no tray icon — Jot still works, but Settings and History are only "
-                "reachable with: jot --settings"
-            )
+            from ..platform.advisories import tray_advisory
+
+            advisory = tray_advisory()
+            if advisory is not None:
+                log.ui.warning("%s", advisory.one_line)
+            log.ui.warning("windows are still reachable with: jot settings")
         controller.tray = tray
         self._tray = tray
 

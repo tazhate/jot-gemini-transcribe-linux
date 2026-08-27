@@ -30,7 +30,13 @@ from .core import log
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="jot", description="Gemini dictation for Linux")
-    parser.add_argument("command", nargs="?", choices=("run", "doctor"), default="run")
+    parser.add_argument(
+        "command",
+        nargs="?",
+        choices=("run", "doctor", "settings", "history", "dictionary", "onboarding"),
+        default="run",
+        help="run the app, check this machine, or open a window in the running copy",
+    )
     parser.add_argument("--version", action="version", version=f"jot {__version__}")
     parser.add_argument(
         "--log", default=None, help="log level: debug, info, warning (or set JOT_LOG)"
@@ -40,7 +46,42 @@ def main(argv: list[str] | None = None) -> int:
 
     if arguments.command == "doctor":
         return _doctor()
+    if arguments.command != "run":
+        return _open_window(arguments.command)
     return _run()
+
+
+def _open_window(section: str) -> int:
+    """Ask the running copy to show a window.
+
+    This is the whole fallback when there is no tray icon — on a desktop without
+    a StatusNotifier host, it is the only way in. Gio exports the app's actions
+    on the session bus for free, so this needs no extra plumbing on the app side.
+    """
+    from gi.repository import Gio, GLib
+
+    from .ui.app import APP_ID
+
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        bus.call_sync(
+            APP_ID,
+            "/" + APP_ID.replace(".", "/"),
+            "org.gtk.Actions",
+            "Activate",
+            GLib.Variant("(sava{sv})", (section, [], {})),
+            None,
+            Gio.DBusCallFlags.NONE,
+            3000,
+            None,
+        )
+    except GLib.Error as error:
+        if "ServiceUnknown" in error.message or "NameHasNoOwner" in error.message:
+            print("Jot is not running. Start it with: jot", file=sys.stderr)
+        else:
+            print(f"Could not reach the running copy: {error.message}", file=sys.stderr)
+        return 1
+    return 0
 
 
 def _run() -> int:
@@ -109,7 +150,7 @@ def _doctor() -> int:
             "Tray",
             _tray_ok(),
             "a StatusNotifier host is running",
-            "no tray host — on GNOME: sudo apt install gnome-shell-extension-appindicator",
+            _tray_hint(),
         ),
     ]
 
@@ -120,6 +161,23 @@ def _doctor() -> int:
             failures += 1
         print(f"{name.ljust(width)}  {'ok     ' if ok else 'MISSING'}  {good if ok else bad}")
     print()
+
+    from .platform.advisories import Severity, wayland_advisories
+
+    gaps = wayland_advisories()
+    if gaps:
+        print("On Wayland:")
+        for advisory in gaps:
+            marker = {
+                Severity.BLOCKING: "  [blocks dictation] ",
+                Severity.DEGRADED: "  [degraded]         ",
+                Severity.INHERENT: "  [by design]        ",
+            }[advisory.severity]
+            print(f"{marker}{advisory.summary}")
+            if advisory.fix:
+                print(f"{' ' * len(marker)}fix: {advisory.fix}")
+            failures += advisory.severity is Severity.BLOCKING
+        print()
     print(f"Recordings: {file_layout.recordings_root()}")
     print(f"Settings:   {file_layout.config_root() / 'settings.json'}")
     return 1 if failures else 0
@@ -147,6 +205,13 @@ def _backend_ok() -> bool:
         return display.Display().has_extension("RECORD")
     except Exception:  # noqa: BLE001
         return False
+
+
+def _tray_hint() -> str:
+    from .platform.advisories import tray_advisory
+
+    advisory = tray_advisory()
+    return advisory.one_line if advisory is not None else "no tray host"
 
 
 def _tray_ok() -> bool:
