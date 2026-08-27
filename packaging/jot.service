@@ -6,16 +6,17 @@ Documentation=https://github.com/tazhate/jot-gemini-transcribe-linux
 # a tray that does not exist yet.
 After=graphical-session.target
 PartOf=graphical-session.target
+# A dictation tool that dies during a recording should come back, but not spin:
+# five restarts in a minute means something is actually broken. These belong to
+# [Unit] — systemd ignores them under [Service] and says so in the journal.
+StartLimitBurst=5
+StartLimitIntervalSec=60
 
 [Service]
 Type=exec
 ExecStart=@EXEC@
 Restart=on-failure
 RestartSec=5
-# A dictation tool that dies during a recording should come back, but not spin:
-# five restarts in a minute means something is actually broken.
-StartLimitBurst=5
-StartLimitIntervalSec=60
 Slice=session.slice
 
 [Install]
